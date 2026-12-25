@@ -107,10 +107,11 @@ if (-not $isRealConsole) {
 $activityInterval = [TimeSpan]::FromMinutes($ActivityIntervalMinutes)
 $idleThreshold    = [TimeSpan]::FromSeconds($IdleThresholdSeconds)
 
-# State
-$startTime                    = Get-Date
-$lastIdleCheck                = $startTime
-$lastActivityTime             = $startTime - $activityInterval  # fire keep-alive on first qualifying tick
+# State. Times are offsets on a monotonic clock: wall-clock time jumps back an
+# hour when DST ends, which would stall both timers for that hour.
+$clock                        = [System.Diagnostics.Stopwatch]::StartNew()
+$lastIdleCheck                = $clock.Elapsed
+$lastActivityTime             = $lastIdleCheck - $activityInterval  # fire keep-alive on first qualifying tick
 $idleAnchorPos                = Get-CursorPositionSafe
 $prevTickPos                  = $idleAnchorPos
 $userActiveSinceLastIdleCheck = $false
@@ -135,7 +136,7 @@ try {
         }
         if ($quit) { break }
 
-        $now     = Get-Date
+        $now     = $clock.Elapsed
         $current = Get-CursorPositionSafe
 
         # Per-tick movement detection. Move-CursorSubtly is intra-tick and
@@ -173,7 +174,7 @@ try {
         $prevTickPos = Get-CursorPositionSafe
     }
 } finally {
-    $runtime = (Get-Date) - $startTime
+    $runtime = $clock.Elapsed
     $summary = 'Stopped. Ran {0:hh\:mm\:ss}. Jiggles: {1}, keep-alives sent: {2}, skipped: {3}.'
     Write-Host ($summary -f $runtime, $jiggleCount, $activityCount, $skippedCount)
 }
