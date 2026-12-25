@@ -116,6 +116,7 @@ $idleAnchorPos                = Get-CursorPositionSafe
 $prevTickPos                  = $idleAnchorPos
 $userActiveSinceLastIdleCheck = $false
 $userActiveSinceLastKeepAlive = $false
+$lastUserMoveTime             = $lastIdleCheck
 
 # Stats
 $jiggleCount   = 0
@@ -145,6 +146,7 @@ try {
         if ($null -ne $current -and $null -ne $prevTickPos -and $current -ne $prevTickPos) {
             $userActiveSinceLastIdleCheck = $true
             $userActiveSinceLastKeepAlive = $true
+            $lastUserMoveTime             = $now
         }
 
         # Idle / jiggle window
@@ -161,14 +163,17 @@ try {
         # Keep-alive (skipped when user is active)
         if (($now - $lastActivityTime) -ge $activityInterval) {
             if ($userActiveSinceLastKeepAlive) {
+                # Count the next interval from the last movement, not from now:
+                # otherwise the user can be idle for almost two intervals.
                 $skippedCount++
+                $lastActivityTime = $lastUserMoveTime
                 Write-Verbose "Skipped keep-alive -- cursor activity observed"
             } else {
                 Invoke-ActivitySimulation -Key $KeepAliveKey
                 $activityCount++
+                $lastActivityTime = $now
             }
             $userActiveSinceLastKeepAlive = $false
-            $lastActivityTime             = $now
         }
 
         $prevTickPos = Get-CursorPositionSafe
