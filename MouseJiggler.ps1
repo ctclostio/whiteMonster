@@ -175,6 +175,7 @@ try {
     }
 } finally {
     $runtime = $clock.Elapsed
-    $summary = 'Stopped. Ran {0:hh\:mm\:ss}. Jiggles: {1}, keep-alives sent: {2}, skipped: {3}.'
-    Write-Host ($summary -f $runtime, $jiggleCount, $activityCount, $skippedCount)
+    $ran     = '{0:00}:{1:mm\:ss}' -f [Math]::Floor($runtime.TotalHours), $runtime
+    $summary = 'Stopped. Ran {0}. Jiggles: {1}, keep-alives sent: {2}, skipped: {3}.'
+    Write-Host ($summary -f $ran, $jiggleCount, $activityCount, $skippedCount)
 }
