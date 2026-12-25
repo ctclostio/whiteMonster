@@ -9,7 +9,7 @@
     (F15 by default) to reset the OS idle counter that presence apps read.
 
     The keep-alive is skipped automatically when the cursor has moved during the
-    interval, so it stays out of the way while you're actively using the machine.
+    interval. Only cursor movement counts: typing alone does not hold it back.
 
     Press 'q' in the console to quit (responsive within -CheckIntervalMs).
 
@@ -86,13 +86,21 @@ function Invoke-ActivitySimulation {
     try {
         [System.Windows.Forms.SendKeys]::SendWait($sequence)
         Write-Verbose "Sent $sequence at $(Get-Date -Format 'HH:mm:ss')"
+        return $true
     } catch {
         Write-Warning "Failed to simulate activity: $_"
+        return $false
     }
 }
 
 # Console-host check -- Quit-on-'q' relies on a real console
-$isRealConsole = $Host.Name -eq 'ConsoleHost'
+# to read from. ps2exe builds report their host as 'PSRunspace-Host', and even
+# ConsoleHost has no readable keyboard when stdin is redirected, in which case
+# KeyAvailable throws.
+$isRealConsole = $Host.Name -in 'ConsoleHost', 'PSRunspace-Host'
+if ($isRealConsole) {
+    try { $null = [Console]::KeyAvailable } catch { $isRealConsole = $false }
+}
 if (-not $isRealConsole) {
     Write-Warning "Quit-on-'q' requires a real console. Use Ctrl+C in $($Host.Name)."
 }
@@ -101,32 +109,38 @@ if (-not $isRealConsole) {
 $activityInterval = [TimeSpan]::FromMinutes($ActivityIntervalMinutes)
 $idleThreshold    = [TimeSpan]::FromSeconds($IdleThresholdSeconds)
 
-# State
-$startTime                    = Get-Date
-$lastIdleCheck                = $startTime
-$lastActivityTime             = $startTime - $activityInterval  # fire keep-alive on first qualifying tick
+# State. Times are offsets on a monotonic clock: wall-clock time jumps back an
+# hour when DST ends, which would stall both timers for that hour.
+$clock                        = [System.Diagnostics.Stopwatch]::StartNew()
+$lastIdleCheck                = $clock.Elapsed
+$lastActivityTime             = $lastIdleCheck - $activityInterval  # fire keep-alive on first qualifying tick
 $idleAnchorPos                = Get-CursorPositionSafe
 $prevTickPos                  = $idleAnchorPos
 $userActiveSinceLastIdleCheck = $false
 $userActiveSinceLastKeepAlive = $false
+$lastUserMoveTime             = $lastIdleCheck
 
 # Stats
 $jiggleCount   = 0
 $activityCount = 0
 $skippedCount  = 0
 
-Write-Host "WhiteMonster started. Keep-alive key: {$KeepAliveKey}. Press 'q' to quit."
+$quitHint = if ($isRealConsole) { "Press 'q' to quit." } else { 'Press Ctrl+C to quit.' }
+Write-Host "WhiteMonster started. Keep-alive key: {$KeepAliveKey}. $quitHint"
 
 try {
     while ($true) {
         Start-Sleep -Milliseconds $CheckIntervalMs
 
-        if ($isRealConsole -and [Console]::KeyAvailable) {
-            $key = [Console]::ReadKey($true)
-            if ($key.Key -eq 'Q') { break }
+        # Drain everything typed since the last tick so a 'q' behind other
+        # keys still quits on this tick.
+        $quit = $false
+        while ($isRealConsole -and -not $quit -and [Console]::KeyAvailable) {
+            $quit = [Console]::ReadKey($true).Key -eq 'Q'
         }
+        if ($quit) { break }
 
-        $now     = Get-Date
+        $now     = $clock.Elapsed
         $current = Get-CursorPositionSafe
 
         # Per-tick movement detection. Move-CursorSubtly is intra-tick and
@@ -135,6 +149,7 @@ try {
         if ($null -ne $current -and $null -ne $prevTickPos -and $current -ne $prevTickPos) {
             $userActiveSinceLastIdleCheck = $true
             $userActiveSinceLastKeepAlive = $true
+            $lastUserMoveTime             = $now
         }
 
         # Idle / jiggle window
@@ -151,20 +166,23 @@ try {
         # Keep-alive (skipped when user is active)
         if (($now - $lastActivityTime) -ge $activityInterval) {
             if ($userActiveSinceLastKeepAlive) {
+                # Count the next interval from the last movement, not from now:
+                # otherwise the user can be idle for almost two intervals.
                 $skippedCount++
+                $lastActivityTime = $lastUserMoveTime
                 Write-Verbose "Skipped keep-alive -- cursor activity observed"
             } else {
-                Invoke-ActivitySimulation -Key $KeepAliveKey
-                $activityCount++
+                if (Invoke-ActivitySimulation -Key $KeepAliveKey) { $activityCount++ }
+                $lastActivityTime = $now
             }
             $userActiveSinceLastKeepAlive = $false
-            $lastActivityTime             = $now
         }
 
         $prevTickPos = Get-CursorPositionSafe
     }
 } finally {
-    $runtime = (Get-Date) - $startTime
-    $summary = 'Stopped. Ran {0:hh\:mm\:ss}. Jiggles: {1}, keep-alives sent: {2}, skipped: {3}.'
-    Write-Host ($summary -f $runtime, $jiggleCount, $activityCount, $skippedCount)
+    $runtime = $clock.Elapsed
+    $ran     = '{0:00}:{1:mm\:ss}' -f [Math]::Floor($runtime.TotalHours), $runtime
+    $summary = 'Stopped. Ran {0}. Jiggles: {1}, keep-alives sent: {2}, skipped: {3}.'
+    Write-Host ($summary -f $ran, $jiggleCount, $activityCount, $skippedCount)
 }
