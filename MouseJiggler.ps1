@@ -86,8 +86,10 @@ function Invoke-ActivitySimulation {
     try {
         [System.Windows.Forms.SendKeys]::SendWait($sequence)
         Write-Verbose "Sent $sequence at $(Get-Date -Format 'HH:mm:ss')"
+        return $true
     } catch {
         Write-Warning "Failed to simulate activity: $_"
+        return $false
     }
 }
 
@@ -169,8 +171,7 @@ try {
                 $lastActivityTime = $lastUserMoveTime
                 Write-Verbose "Skipped keep-alive -- cursor activity observed"
             } else {
-                Invoke-ActivitySimulation -Key $KeepAliveKey
-                $activityCount++
+                if (Invoke-ActivitySimulation -Key $KeepAliveKey) { $activityCount++ }
                 $lastActivityTime = $now
             }
             $userActiveSinceLastKeepAlive = $false
