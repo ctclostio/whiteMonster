@@ -127,10 +127,13 @@ try {
     while ($true) {
         Start-Sleep -Milliseconds $CheckIntervalMs
 
-        if ($isRealConsole -and [Console]::KeyAvailable) {
-            $key = [Console]::ReadKey($true)
-            if ($key.Key -eq 'Q') { break }
+        # Drain everything typed since the last tick so a 'q' behind other
+        # keys still quits on this tick.
+        $quit = $false
+        while ($isRealConsole -and -not $quit -and [Console]::KeyAvailable) {
+            $quit = [Console]::ReadKey($true).Key -eq 'Q'
         }
+        if ($quit) { break }
 
         $now     = Get-Date
         $current = Get-CursorPositionSafe
