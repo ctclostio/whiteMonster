@@ -125,7 +125,8 @@ $jiggleCount   = 0
 $activityCount = 0
 $skippedCount  = 0
 
-Write-Host "WhiteMonster started. Keep-alive key: {$KeepAliveKey}. Press 'q' to quit."
+$quitHint = if ($isRealConsole) { "Press 'q' to quit." } else { 'Press Ctrl+C to quit.' }
+Write-Host "WhiteMonster started. Keep-alive key: {$KeepAliveKey}. $quitHint"
 
 try {
     while ($true) {
