@@ -9,7 +9,7 @@
     (F15 by default) to reset the OS idle counter that presence apps read.
 
     The keep-alive is skipped automatically when the cursor has moved during the
-    interval, so it stays out of the way while you're actively using the machine.
+    interval. Only cursor movement counts: typing alone does not hold it back.
 
     Press 'q' in the console to quit (responsive within -CheckIntervalMs).
 
