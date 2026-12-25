@@ -92,7 +92,13 @@ function Invoke-ActivitySimulation {
 }
 
 # Console-host check -- Quit-on-'q' relies on a real console
-$isRealConsole = $Host.Name -eq 'ConsoleHost'
+# to read from. ps2exe builds report their host as 'PSRunspace-Host', and even
+# ConsoleHost has no readable keyboard when stdin is redirected, in which case
+# KeyAvailable throws.
+$isRealConsole = $Host.Name -in 'ConsoleHost', 'PSRunspace-Host'
+if ($isRealConsole) {
+    try { $null = [Console]::KeyAvailable } catch { $isRealConsole = $false }
+}
 if (-not $isRealConsole) {
     Write-Warning "Quit-on-'q' requires a real console. Use Ctrl+C in $($Host.Name)."
 }
