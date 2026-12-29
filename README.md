@@ -10,7 +10,7 @@ WhiteMonster is a lightweight mouse jiggler for Windows. It prevents system idle
 
 - **Subtle 1-pixel jiggle** that returns the cursor to its origin so you don't notice it. Direction alternates each call to avoid drifting toward a screen edge on multi-monitor setups.
 - **Idle-aware**: only jiggles when the cursor has been still during the idle window.
-- **Active-user-aware keep-alive**: the keep-alive keystroke is skipped automatically when the cursor has moved during the interval, so it stays out of the way while you're actively typing.
+- **Mouse-aware keep-alive**: the keep-alive keystroke is skipped automatically when the cursor has moved during the interval. Only cursor movement counts: if you type without touching the mouse, the keep-alive is still sent.
 - **F15 keep-alive by default**: F15 has no LED, no shell binding, and no Excel side-effect — strictly safer than ScrollLock. ScrollLock remains available via `-KeepAliveKey SCROLLLOCK` for environments that strip F-keys.
 - **Responsive `q`-to-quit** with a graceful shutdown summary (runtime, jiggles, keep-alives sent, keep-alives skipped).
 - **Resilient**: transient input-API failures are caught and logged rather than crashing the loop.
