@@ -43,7 +43,11 @@ powershell -ExecutionPolicy Bypass -File .\MouseJiggler.ps1
 
 ### Run the prebuilt executable
 
-`WhiteMonster.exe` is a convenience build for users who can't run `.ps1` files. Fresh builds are produced by GitHub Actions on every tagged release and attached to the [Releases page](https://github.com/ctclostio/whiteMonster/releases). Because it's an unsigned binary that synthesizes input, Windows SmartScreen and some antivirus products may flag it — see the note below. Running the script directly is the most transparent option.
+`WhiteMonster.exe` is a convenience build for users who can't run `.ps1` files. Download it from the [Releases page](https://github.com/ctclostio/whiteMonster/releases), where GitHub Actions attaches a fresh build and its SHA256 for every tagged release.
+
+The `WhiteMonster.exe` in the repository itself was built from an older version of the script and doesn't match the features above: it takes no parameters, sends a single ScrollLock press (so ScrollLock flips each time), and checks for `q` only once a minute.
+
+Because it's an unsigned binary that synthesizes input, Windows SmartScreen and some antivirus products may flag it — see the note below. Running the script directly is the most transparent option.
 
 ## Parameters
 
@@ -66,7 +70,7 @@ Install-Module ps2exe -Scope CurrentUser
 Invoke-PS2EXE .\MouseJiggler.ps1 .\WhiteMonster.exe
 ```
 
-The release workflow at [`.github/workflows/release.yml`](.github/workflows/release.yml) does exactly this on a clean Windows runner — you can read it to verify the build is reproducible.
+The release workflow at [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the same `Invoke-PS2EXE` build (plus title and description metadata) on a clean Windows runner — you can read it to see exactly how the release is made. The compiler stamps each build, so your local `.exe` won't have the same hash as the released one.
 
 ## Antivirus note
 
